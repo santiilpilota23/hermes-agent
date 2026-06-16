@@ -9602,7 +9602,14 @@ class GatewayRunner:
                     model=agent_result.get("model"),
                     context_tokens=agent_result.get("last_prompt_tokens", 0) or 0,
                     context_length=agent_result.get("context_length") or None,
+                    compress_threshold_tokens=agent_result.get("compress_threshold_tokens") or None,
+                    compression_count=agent_result.get("compression_count", 0) or 0,
+                    output_tokens=agent_result.get("output_tokens", 0) or 0,
+                    toks_per_sec=agent_result.get("toks_per_sec", 0.0) or 0.0,
+                    elapsed_sec=agent_result.get("elapsed_sec", 0.0) or 0.0,
+                    turn=agent_result.get("turn", 0) or 0,
                     cwd=os.environ.get("TERMINAL_CWD", ""),
+                    has_reasoning=bool(agent_result.get("last_reasoning")),
                 )
             except Exception as _footer_err:
                 logger.debug("runtime_footer build failed: %s", _footer_err)
@@ -18341,13 +18348,21 @@ class GatewayRunner:
             _input_toks = 0
             _output_toks = 0
             _context_length = 0
+            _compress_threshold_tokens = 0
+            _compression_count = 0
+            _turn = 0
             _agent = agent_holder[0]
             if _agent and hasattr(_agent, "context_compressor"):
                 _last_prompt_toks = getattr(_agent.context_compressor, "last_prompt_tokens", 0)
                 _input_toks = getattr(_agent, "session_prompt_tokens", 0)
                 _output_toks = getattr(_agent, "session_completion_tokens", 0)
                 _context_length = getattr(_agent.context_compressor, "context_length", 0) or 0
+                _compress_threshold_tokens = getattr(_agent.context_compressor, "threshold_tokens", 0) or 0
+                _compression_count = getattr(_agent.context_compressor, "compression_count", 0) or 0
+                _turn = getattr(_agent, "_user_turn_count", 0) or 0
             _resolved_model = getattr(_agent, "model", None) if _agent else None
+            _elapsed_sec = result_holder[0].get("elapsed_sec", 0.0) if result_holder[0] else 0.0
+            _toks_per_sec = result_holder[0].get("toks_per_sec", 0.0) if result_holder[0] else 0.0
 
             if not final_response:
                 error_msg = f"⚠️ {result['error']}" if result.get("error") else ""
@@ -18369,6 +18384,11 @@ class GatewayRunner:
                     "output_tokens": _output_toks,
                     "model": _resolved_model,
                     "context_length": _context_length,
+                    "compress_threshold_tokens": _compress_threshold_tokens,
+                    "compression_count": _compression_count,
+                    "turn": _turn,
+                    "elapsed_sec": _elapsed_sec,
+                    "toks_per_sec": _toks_per_sec,
                 }
             
             # Scan tool results for MEDIA:<path> tags that need to be delivered
@@ -18525,6 +18545,11 @@ class GatewayRunner:
                 "output_tokens": _output_toks,
                 "model": _resolved_model,
                 "context_length": _context_length,
+                "compress_threshold_tokens": _compress_threshold_tokens,
+                "compression_count": _compression_count,
+                "turn": _turn,
+                "elapsed_sec": _elapsed_sec,
+                "toks_per_sec": _toks_per_sec,
                 "session_id": effective_session_id,
                 "response_previewed": result.get("response_previewed", False),
                 "response_transformed": result.get("response_transformed", False),

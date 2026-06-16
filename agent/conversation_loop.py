@@ -533,6 +533,7 @@ def run_conversation(
     
     # Track user turns for memory flush and periodic nudge logic
     agent._user_turn_count += 1
+    _turn_start_time = time.time()
 
     # Reset the streaming context scrubber at the top of each turn so a
     # hung span from a prior interrupted stream can't taint this turn's
@@ -4809,6 +4810,12 @@ def run_conversation(
         "estimated_cost_usd": agent.session_estimated_cost_usd,
         "cost_status": agent.session_cost_status,
         "cost_source": agent.session_cost_source,
+        "context_length": getattr(agent.context_compressor, "context_length", None) or None,
+        "compress_threshold_tokens": getattr(agent.context_compressor, "threshold_tokens", None) or None,
+        "compression_count": getattr(agent.context_compressor, "compression_count", 0) or 0,
+        "turn": agent._user_turn_count,
+        "elapsed_sec": time.time() - _turn_start_time,
+        "toks_per_sec": (agent.session_output_tokens / max(0.001, time.time() - _turn_start_time)),
         "session_id": agent.session_id,
     }
     if agent._tool_guardrail_halt_decision is not None:
